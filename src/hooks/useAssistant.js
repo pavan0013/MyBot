@@ -2392,14 +2392,33 @@ Example: "Aaj thoda garam hai" NOT "Aaj weather sunny hai".`;
                 botText = aiCached.text;
                 console.log('⚡ AI response cache hit');
             } else {
+                if (!CONFIG.OPENROUTER_API_KEY) {
+                    const missingKeyErr = new Error('OpenRouter key missing');
+                    missingKeyErr.status = 401;
+                    throw missingKeyErr;
+                }
                 const res = await fetchWithRetry("https://openrouter.ai/api/v1/chat/completions", {
                     method: "POST",
                     headers: { "Authorization": `Bearer ${CONFIG.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
                     body: JSON.stringify({ model: CONFIG.MODEL, messages: messages })
                 }, 1, 15000);
+                if (!res.ok) {
+                    let errBody = '';
+                    try { errBody = await res.text(); } catch (_) {}
+                    const httpErr = new Error(`OpenRouter HTTP ${res.status}`);
+                    httpErr.status = res.status;
+                    httpErr.body = errBody;
+                    throw httpErr;
+                }
                 const data = await res.json();
-                botText = data.choices ? data.choices[0].message.content : "Systems Offline.";
-                aiResponseCacheRef.current.set(aiCacheKey, { at: Date.now(), text: botText });
+                botText = data?.choices?.[0]?.message?.content || '';
+                if (!botText) {
+                    throw new Error('OpenRouter empty response');
+                }
+                // Cache only valid model replies, never fallback/offline placeholders.
+                if (!/systems offline|network issue/i.test(botText)) {
+                    aiResponseCacheRef.current.set(aiCacheKey, { at: Date.now(), text: botText });
+                }
             }
 
             // --- CLEAN ALL TAGS: Remove [MOOD:xxx], [SEARCH_REQUIRED], etc. so nothing gets spoken out ---
@@ -2431,6 +2450,11 @@ Example: "Aaj thoda garam hai" NOT "Aaj weather sunny hai".`;
                 botText = "Resuming your music.";
             } else if (botText.includes("[SEARCH_REQUIRED]")) {
                 const results = await searchInternet(userText);
+                if (!CONFIG.OPENROUTER_API_KEY) {
+                    const missingKeyErr = new Error('OpenRouter key missing');
+                    missingKeyErr.status = 401;
+                    throw missingKeyErr;
+                }
                 const finalRes = await fetchWithRetry("https://openrouter.ai/api/v1/chat/completions", {
                     method: "POST",
                     headers: { "Authorization": `Bearer ${CONFIG.OPENROUTER_API_KEY}`, "Content-Type": "application/json" },
@@ -2510,8 +2534,14 @@ Example: "Aaj thoda garam hai" NOT "Aaj weather sunny hai".`;
             isThinkingRef.current = false;
             clearTimeout(thinkingTimeoutRef.current);
             aiFailureCountRef.current += 1;
-            const fallbackText = getLocalFallbackReply(userText);
-            const errorNote = aiFailureCountRef.current >= 2 ? 'Network unstable' : null;
+            const statusCode = Number(err?.status || 0);
+            const isAuthError = statusCode === 401 || /401|unauthorized|invalid api key|authentication/i.test(String(err?.message || '') + ' ' + String(err?.body || ''));
+            const fallbackText = isAuthError
+                ? 'AI auth issue aa raha hai. OpenRouter API key update karo, fir main normal baat karunga.'
+                : getLocalFallbackReply(userText);
+            const errorNote = isAuthError
+                ? 'OpenRouter auth failed (401)'
+                : (aiFailureCountRef.current >= 2 ? 'Network unstable' : null);
             updateState({ isThinking: false, error: errorNote, response: fallbackText });
             speak(fallbackText, detectedMood);
             if (!isMobileRef.current) startMic();
