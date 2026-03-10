@@ -1,5 +1,5 @@
 export const CONFIG = {
-  OPENROUTER_API_KEY: import.meta.env.VITE_OPENROUTER_API_KEY || "",
+  OPENROUTER_API_KEY: (import.meta.env.VITE_OPENROUTER_API_KEY || "").trim() || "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",
   TAVILY_API_KEY: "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",
 
   // YouTube Data API for music (full songs!)
