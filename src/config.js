@@ -1,16 +1,16 @@
 export const CONFIG = {
-  OPENROUTER_API_KEY: (import.meta.env.VITE_OPENROUTER_API_KEY || "").trim() || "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",
-  TAVILY_API_KEY: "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",
+  OPENROUTER_API_KEY: (import.meta.env.VITE_OPENROUTER_API_KEY || "").trim(),
+  TAVILY_API_KEY: (import.meta.env.VITE_TAVILY_API_KEY || "").trim(),
 
   // YouTube Data API for music (full songs!)
-  YOUTUBE_API_KEY: "AIzaSyA0n9AyFqDn0ic5kge36poXR8mape5pDe8",
+  YOUTUBE_API_KEY: (import.meta.env.VITE_YOUTUBE_API_KEY || "").trim(),
 
   // Spotify API (backup)
-  SPOTIFY_CLIENT_ID: "f4f9edb736a046f8a1bc597eab1a4c35",
-  SPOTIFY_CLIENT_SECRET: "c525765f9a71436f8af72970f2f7151a",
+  SPOTIFY_CLIENT_ID: (import.meta.env.VITE_SPOTIFY_CLIENT_ID || "").trim(),
+  SPOTIFY_CLIENT_SECRET: (import.meta.env.VITE_SPOTIFY_CLIENT_SECRET || "").trim(),
 
   // ElevenLabs API for natural human voice
-  ELEVENLABS_API_KEY: "sk_65f3c23159c6dd922fceb83365c1918d2fb6e3a5f8ef325f",
+  ELEVENLABS_API_KEY: (import.meta.env.VITE_ELEVENLABS_API_KEY || "").trim(),
   // Multilingual voice for ALL Indian languages
   ELEVENLABS_VOICE_ID: "pFZP5JQG7iQjIQuC4Bku", // Lily - supports multilingual
   ELEVENLABS_MODEL: "eleven_multilingual_v2", // MULTILINGUAL model - supports Hindi, Tamil, Gujarati, Telugu, etc.
