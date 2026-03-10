@@ -391,6 +391,7 @@ export const useAssistant = () => {
     const micBlockedRef = useRef(false); // Stop endless retry when permission is denied
     const pendingCommandRef = useRef(null); // Confirmation gate for uncertain commands during song
     const lastBotSpeechRef = useRef({ text: '', at: 0 }); // Echo suppression: last spoken AI text
+    const pendingSpeechRef = useRef(null); // Queue speech until browser audio is unlocked by user interaction
 
     const updateState = (updates) => setState(prev => ({ ...prev, ...updates }));
 
@@ -498,6 +499,29 @@ export const useAssistant = () => {
         };
         loadVoices();
         synthRef.current.onvoiceschanged = loadVoices;
+    }, []);
+
+    // --- AUTOPLAY POLICY GUARD: flush pending speech after first user interaction ---
+    useEffect(() => {
+        const flushPendingSpeech = () => {
+            unlockAudio();
+            setTimeout(() => {
+                if (!audioUnlocked) return;
+                if (!pendingSpeechRef.current || !speakFnRef.current) return;
+                const queued = pendingSpeechRef.current;
+                pendingSpeechRef.current = null;
+                speakFnRef.current(queued.text, queued.mood);
+            }, 120);
+        };
+
+        window.addEventListener('click', flushPendingSpeech);
+        window.addEventListener('touchstart', flushPendingSpeech);
+        window.addEventListener('keydown', flushPendingSpeech);
+        return () => {
+            window.removeEventListener('click', flushPendingSpeech);
+            window.removeEventListener('touchstart', flushPendingSpeech);
+            window.removeEventListener('keydown', flushPendingSpeech);
+        };
     }, []);
 
     const setListenLang = (lang) => {
@@ -1919,6 +1943,18 @@ export const useAssistant = () => {
     const speak = useCallback(async (text, moodOverride) => {
         if (!activeRef.current) return;
         if (!text || text.trim().length === 0) return;
+
+        // Netlify/production browsers block autoplay before first interaction.
+        if (!audioUnlocked) {
+            pendingSpeechRef.current = { text, mood: moodOverride };
+            updateState({
+                response: `${text}\n\n(Voice enable ke liye ek baar screen tap/click karo.)`,
+                isSpeaking: false,
+                mode: 'standby'
+            });
+            console.log('⏸️ Audio locked: queued speech until user interaction');
+            return;
+        }
 
         lastBotSpeechRef.current = {
             text: normalizeEchoText(text),
